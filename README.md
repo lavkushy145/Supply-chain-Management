@@ -1,74 +1,65 @@
-# Supply Chain Analytics & Inventory Decision Support
+# Supply Chain Analytics | Reproducible ML Engineering
 
-![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white) ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?logo=streamlit&logoColor=white) ![scikit-learn](https://img.shields.io/badge/scikit--learn-Regression-F7931E?logo=scikitlearn&logoColor=white)
 
-An exploratory machine learning dashboard for supply chain data analysis, inventory decision support and segmentation. This is a prototype, not a validated production forecasting system.
+A cross-sectional sales estimation and exploratory product segmentation prototype, with explicit data validation, training-only preprocessing, model selection and held-out evaluation.
 
-## Technical overview
-
-| Module | Implementation |
-| --- | --- |
-| Data ingestion | CSV upload and pandas DataFrame preview |
-| Data preparation | Label encoding and missing-value removal |
-| Regression | Linear Regression, Random Forest and Gradient Boosting |
-| Model comparison | Mean squared error on an 80/20 split |
-| Segmentation | StandardScaler and K-Means (3 clusters) |
-| Neural network experiment | Keras dense network with 64 and 32 hidden units |
-| Dashboard | Streamlit, Matplotlib and Seaborn |
+## Architecture
 
 ```mermaid
 flowchart TD
-    A[CSV upload] --> B[Data cleaning]
-    B --> C[Regression comparison]
-    B --> D[Segmentation]
-    C --> E[Inventory heuristic]
-    D --> F[Segment visualizations]
+  A[CSV data] --> B[Schema and SKU validation]
+  B --> C[80/20 split]
+  C --> D[Training partition]
+  C --> E[Independent holdout]
+  D --> F[Five-fold CV with preprocessing per fold]
+  F --> G[Select by CV MAE and refit]
+  G --> H[Holdout MAE RMSE R2]
+  E --> H
+  A --> I[Exploratory product clustering]
 ```
 
-## Repository structure
+## Evaluation protocol
 
-```text
-Supply-chain-Management/
-  app.py                  # Streamlit application
-  requirements.txt        # Python dependencies
-  supply_chain_data.csv   # Example data
-  .devcontainer/          # Development environment configuration
-```
+| Component | Implementation |
+| --- | --- |
+| Target | Number of products sold |
+| Predictors | Product type, Price |
+| Excluded | Sales target, revenue, SKU identifier, demographics and other potentially contemporaneous features |
+| Split | 80/20 random split, seed 42, unique SKUs required |
+| Model selection | Five-fold training-only CV, minimum MAE |
+| Candidates | Median baseline, Ridge, Random Forest |
+| Preprocessing | StandardScaler and OneHotEncoder inside the pipeline |
+| Final evaluation | Holdout MAE, RMSE and R² for selected model and median baseline |
 
-## Getting started
+The included CSV has 100 records and 100 distinct SKUs. The dataset has no time index. Therefore this experiment does not establish future forecasting accuracy or causal effects of price. No performance improvement is assumed; the median baseline may win. Dataset provenance and rights must be verified before redistribution or operational use.
 
-Run from the repository root:
+## Quick start
+
+Python 3.11 is the proposed CI environment. Dependency versions are explicit; transitive dependencies are not fully locked.
 
 ```bash
 git clone https://github.com/lavkushy145/Supply-chain-Management.git
 cd Supply-chain-Management
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
 python -m streamlit run app.py
 ```
 
-On Windows, activate with `.venv\Scripts\activate`. Dependency compatibility is not yet pinned or independently validated; TensorFlow support depends on the Python version and platform.
+Windows activation: `.venv\Scripts\activate`. The application loads the included CSV by default or accepts an uploaded CSV.
 
-Upload the included CSV, open Data Cleaning, remove missing values, then select Inventory Optimization or Customer Segmentation.
+## Repository layout
 
-## Evaluation and known limitations
+- `inventory.py`: schema validation, pipelines, model selection and evaluation.
+- `app.py`: Streamlit interface and descriptive product segmentation.
+- `tests/test_inventory.py`: leakage isolation, schema checks, preprocessing and unknown-category tests.
+- `requirements.txt`, `requirements-dev.txt`: explicit direct dependencies.
+- `supply_chain_data.csv`: existing example dataset.
 
-- **Target leakage:** the current inventory regression uses `Number of products sold` as both a feature and target. The ANN experiment also includes the target in its inputs. Current regression scores must not be interpreted as valid predictive performance.
-- Preprocessing is performed before the train/test split. Future supervised pipelines should fit preprocessing on training data only.
-- The selected model is chosen using test-set MSE; model selection should use validation data and a separate final test set.
-- The reorder recommendation is a heuristic (predicted sales multiplied by 1.1), not a validated inventory optimization policy.
-- Clustering uses encoded product and demographic categories; encoding choices and cluster stability require validation. Rows should not automatically be interpreted as unique customers.
-- No independently reproduced model scores or production deployment are claimed.
+## Responsible interpretation
 
-## Engineering roadmap
+The previous implementation used the sales target as a predictor and selected models on test scores. The revised implementation excludes the target and downstream features, fits preprocessing within each training fold and selects using CV rather than holdout metrics. The prior ANN experiment and unvalidated reorder heuristic are removed. Segmentation now describes product records rather than demographic customer targeting.
 
-- [ ] Remove target leakage and establish a naive baseline.
-- [ ] Introduce train-only preprocessing and a reproducible evaluation protocol.
-- [ ] Validate the input schema, categorical encodings and missing values.
-- [ ] Add dependency constraints, automated tests and CI.
-- [ ] Verify dataset provenance and usage rights before redistribution.
-
-## Intended use
-
-Educational and exploratory analytics. Do not use the current model to make operational inventory or customer-targeting decisions without independent validation.
+No model scores are hardcoded. Results are calculated when the user runs evaluation. Before operational deployment, acquire time-stamped data and evaluate on temporal holdouts, verify predictor availability at decision time, and validate an inventory policy using service levels, costs and lead times.
